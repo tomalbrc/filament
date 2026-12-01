@@ -61,13 +61,14 @@ dependencies {
     implementation include("eu.pb4:placeholder-api:${project.papi_version}")
 
     shade('org.yaml:snakeyaml:2.6')
-    shade("org.eclipse.jetty:jetty-server:12.1.10")
+    shade('org.eclipse.jetty:jetty-server:12.1.13')
     shade("org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server:12.1.10")
     shade("com.github.victools:jsonschema-generator:5.0.0")
     shade("com.j2html:j2html:1.6.0")
     shade("org.json:json:20251224")
-    shade("tools.jackson.core:jackson-core:3.1.0")
-    shade("tools.jackson.core:jackson-databind:3.1.0")
+    shade('tools.jackson.core:jackson-core:3.1.7')
+    shade('tools.jackson.core:jackson-databind:3.1.8')
+    shade("tools.jackson.core:jackson-annotations:2.21")
 
     // claim compat
     implementation include("eu.pb4:common-protection-api:2.0.0")
