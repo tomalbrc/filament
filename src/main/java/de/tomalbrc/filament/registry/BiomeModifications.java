@@ -50,11 +50,18 @@ public class BiomeModifications {
 
     public static void addAll(LayeredRegistryAccess<RegistryLayer> server) {
         for (Map.Entry<Identifier, JsonObject> element : TO_REGISTER.entrySet()) {
+            var typeJson = element.getValue().get("type");
+            if (typeJson == null || typeJson.isJsonPrimitive()) {
+                continue;
+            }
+
             var type = element.getValue().get("type").getAsJsonPrimitive().getAsString();
             if (Identifier.parse(type).equals(AddFeaturesBiomeModifier.ID)) {
                 var dataResult = AddFeaturesBiomeModifier.CODEC.decoder().decode(RegistryOps.create(JsonOps.INSTANCE, server.compositeAccess()), element.getValue());
-                var modifier = dataResult.getOrThrow().getFirst();
-                addFeatureModifier(modifier);
+                if (dataResult.isSuccess()) {
+                    var modifier = dataResult.getOrThrow().getFirst();
+                    addFeatureModifier(modifier);
+                }
             }
         }
         TO_REGISTER.clear();
