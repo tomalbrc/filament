@@ -13,13 +13,21 @@ public class Templates {
     private static final Map<Identifier, JsonObject> TEMPLATES = new Object2ObjectOpenHashMap<>();
 
     public static void add(InputStream inputStream) throws Exception {
-        JsonElement element = JsonParser.parseReader(new InputStreamReader(Json.camelToSnakeCase(inputStream)));
-        if (element != null && element.isJsonObject()) {
-            JsonObject object = element.getAsJsonObject();
-            TEMPLATES.put(Identifier.parse(object.getAsJsonPrimitive("id").getAsString()), object);
+        try {
+            JsonElement element = JsonParser.parseReader(new InputStreamReader(Json.camelToSnakeCase(inputStream)));
+            if (element != null && element.isJsonObject()) {
+                JsonObject object = element.getAsJsonObject();
+                JsonElement idElement = object.get("id");
+                if (idElement != null && idElement.isJsonPrimitive() && idElement.getAsJsonPrimitive().isString()) {
+                    Identifier id = Identifier.tryParse(idElement.getAsString());
+                    if (id != null) {
+                        TEMPLATES.put(id, object);
+                    }
+                }
+            }
+        } finally {
+            inputStream.reset();
         }
-
-        inputStream.reset();
     }
 
     public static JsonElement handlePlaceholder(JsonElement element, Identifier id) {
