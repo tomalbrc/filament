@@ -44,28 +44,38 @@ public class BiomeModifications {
     }
 
     public static void register(InputStream inputStream, Identifier id) throws IOException {
-        var json = JsonParser.parseReader(new InputStreamReader(inputStream)).getAsJsonObject();
-        TO_REGISTER.put(id, json);
+        var parsed = JsonParser.parseReader(new InputStreamReader(inputStream));
+        if (!parsed.isJsonObject()) {
+            Filament.LOGGER.warn("Skipping non-object biome modification \"{}\".", id);
+            return;
+        }
+        TO_REGISTER.put(id, parsed.getAsJsonObject());
     }
 
     public static void addAll(LayeredRegistryAccess<RegistryLayer> server) {
-        for (Map.Entry<Identifier, JsonObject> element : TO_REGISTER.entrySet()) {
-            var typeJson = element.getValue().get("type");
-            if (typeJson == null || typeJson.isJsonPrimitive()) {
-                continue;
-            }
+        try {
+            for (Map.Entry<Identifier, JsonObject> element : TO_REGISTER.entrySet()) {
+                var json = element.getValue();
+                if (json == null) {
+                    continue;
+                }
 
-            var type = element.getValue().get("type").getAsJsonPrimitive().getAsString();
-            if (Identifier.parse(type).equals(AddFeaturesBiomeModifier.ID)) {
-                var dataResult = AddFeaturesBiomeModifier.CODEC.decoder().decode(RegistryOps.create(JsonOps.INSTANCE, server.compositeAccess()), element.getValue());
-                if (dataResult.isSuccess()) {
-                    var modifier = dataResult.getOrThrow().getFirst();
-                    addFeatureModifier(modifier);
+                var typeJson = json.get("type");
+                if (typeJson == null || !typeJson.isJsonPrimitive() || !typeJson.getAsJsonPrimitive().isString()) {
+                    continue;
+                }
+
+                var typeId = Identifier.tryParse(typeJson.getAsString());
+                if (AddFeaturesBiomeModifier.ID.equals(typeId)) {
+                    var dataResult = AddFeaturesBiomeModifier.CODEC.decoder().decode(RegistryOps.create(JsonOps.INSTANCE, server.compositeAccess()), json);
+                    dataResult.result().ifPresent(pair -> addFeatureModifier(pair.getFirst()));
+                    dataResult.ifError(err -> Filament.LOGGER.error("Failed to decode biome modification \"{}\": {}", element.getKey(), err.message()));
                 }
             }
+        } finally {
+            TO_REGISTER.clear();
+            locked = true;
         }
-        TO_REGISTER.clear();
-        locked = true;
     }
 
     private static void addFeatureModifier(AddFeaturesBiomeModifier modifier) {

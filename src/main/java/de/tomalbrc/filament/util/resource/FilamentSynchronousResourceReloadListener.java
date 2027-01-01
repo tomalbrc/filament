@@ -58,7 +58,7 @@ public interface FilamentSynchronousResourceReloadListener extends SimpleSynchro
                 }
 
                 onRead.accept(entry.getKey(), stream);
-            } catch (IOException | IllegalStateException e) {
+            } catch (IOException | IllegalStateException | JsonParseException e) {
                 error(entry.getKey(), e);
             }
         }
@@ -75,7 +75,7 @@ public interface FilamentSynchronousResourceReloadListener extends SimpleSynchro
                 for (InputStream stream : list) {
                     onRead.accept(entry.getKey(), stream);
                 }
-            } catch (IOException | IllegalStateException e) {
+            } catch (IOException | IllegalStateException | JsonParseException e) {
                 error(entry.getKey(), e);
             }
         }
@@ -104,7 +104,8 @@ public interface FilamentSynchronousResourceReloadListener extends SimpleSynchro
 
         if (element != null && element.isJsonObject()) {
             try {
-                if (element.getAsJsonObject().has("is_template") && element.getAsJsonObject().getAsJsonPrimitive("is_template").getAsBoolean()) {
+                JsonElement isTemplate = element.getAsJsonObject().get("is_template");
+                if (isTemplate != null && isTemplate.isJsonPrimitive() && isTemplate.getAsBoolean()) {
                     Templates.add(input);
                     return true;
                 } else {
@@ -128,30 +129,43 @@ public interface FilamentSynchronousResourceReloadListener extends SimpleSynchro
             throw new RuntimeException(e);
         }
 
-        if (!parsed.isJsonObject() || !parsed.getAsJsonObject().has("id"))
+        if (!parsed.isJsonObject())
             return inputStream;
 
         var parsedObject = parsed.getAsJsonObject();
-        var realId = Identifier.parse(parsedObject.getAsJsonPrimitive("id").getAsString());
         var multiTemp = parsedObject.has("templates");
         var singleTemp = parsedObject.has("template");
         if (multiTemp || singleTemp) {
+            var idElement = parsedObject.get("id");
+            if (idElement == null || !idElement.isJsonPrimitive() || !idElement.getAsJsonPrimitive().isString())
+                return inputStream;
+
+            var realId = Identifier.tryParse(idElement.getAsString());
+            if (realId == null)
+                return inputStream;
+
             List<Identifier> templates = new ArrayList<>();
             if (multiTemp) {
                 JsonElement templateEl = parsedObject.get("templates");
-                if (templateEl.isJsonArray()) {
+                if (templateEl != null && templateEl.isJsonArray()) {
                     JsonArray array = templateEl.getAsJsonArray();
                     for (JsonElement element : array) {
-                        if (element.isJsonPrimitive()) {
-                            templates.add(Identifier.parse(element.getAsJsonPrimitive().getAsString()));
+                        if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
+                            var templateId = Identifier.tryParse(element.getAsString());
+                            if (templateId != null) {
+                                templates.add(templateId);
+                            }
                         }
                     }
                 }
             }
             else {
                 JsonElement templateEl = parsedObject.get("template");
-                if (templateEl.isJsonPrimitive()) {
-                    templates.add(Identifier.parse(templateEl.getAsString()));
+                if (templateEl != null && templateEl.isJsonPrimitive() && templateEl.getAsJsonPrimitive().isString()) {
+                    var templateId = Identifier.tryParse(templateEl.getAsString());
+                    if (templateId != null) {
+                        templates.add(templateId);
+                    }
                 }
             }
 
